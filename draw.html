@@ -1,0 +1,187 @@
+<!-- draw.html -->
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>🎨 Рисовалка</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #1e1e1e;
+      color: white;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    h1 {
+      text-align: center;
+      margin: 0 0 16px;
+      font-size: 20px;
+    }
+    #hint {
+      text-align: center;
+      color: #aaa;
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+    canvas {
+      background: white;
+      border-radius: 12px;
+      touch-action: none;
+      margin: 0 auto;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .tools {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    button {
+      flex: 1;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: #2678b6;
+      color: white;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:active {
+      background: #1e6292;
+    }
+    #color {
+      flex: 0 0 50px;
+      height: 44px;
+      border-radius: 12px;
+      border: none;
+    }
+    #clear {
+      background: #e04f4f;
+    }
+    #send {
+      background: #4caf50;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎨 Рисуй слово</h1>
+  <div id="hint">Подсказка: <span id="word">...</span></div>
+  <canvas id="canvas" width="300" height="300"></canvas>
+  <div class="tools">
+    <input type="color" id="color" value="#000000">
+    <button id="clear">Очистить</button>
+    <button id="send">Отправить</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const colorPicker = document.getElementById('color');
+    const clearBtn = document.getElementById('clear');
+    const sendBtn = document.getElementById('send');
+    const wordEl = document.getElementById('word');
+    
+    // Получаем слово из URL
+    const params = new URLSearchParams(window.location.search);
+    const word = params.get('word') || 'что-то';
+    wordEl.textContent = word;
+    
+    // Telegram WebApp
+    const tg = window.Telegram.WebApp;
+    tg.expand(); // Разворачиваем на весь экран
+    
+    // Инициализация холста
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    
+    let isDrawing = false;
+    let lastX = 0;
+    let lastY = 0;
+    
+    function startDraw(e) {
+      isDrawing = true;
+      [lastX, lastY] = getCoords(e);
+    }
+    
+    function draw(e) {
+      if (!isDrawing) return;
+      const [x, y] = getCoords(e);
+      
+      ctx.strokeStyle = colorPicker.value;
+      ctx.beginPath();
+      ctx.moveTo(lastX, lastY);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+      
+      [lastX, lastY] = [x, y];
+    }
+    
+    function stopDraw() {
+      isDrawing = false;
+    }
+    
+    function getCoords(e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      
+      let clientX, clientY;
+      
+      if (e.type.includes('touch')) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+      } else {
+        clientX = e.clientX;
+        clientY = e.clientY;
+      }
+      
+      return [
+        (clientX - rect.left) * scaleX,
+        (clientY - rect.top) * scaleY
+      ];
+    }
+    
+    // События
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', stopDraw);
+    canvas.addEventListener('mouseout', stopDraw);
+    
+    canvas.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      startDraw(e);
+    });
+    canvas.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      draw(e);
+    });
+    canvas.addEventListener('touchend', stopDraw);
+    
+    // Кнопки
+    clearBtn.addEventListener('click', () => {
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    });
+    
+    sendBtn.addEventListener('click', () => {
+      // Конвертируем холст в base64
+      const dataUrl = canvas.toDataURL('image/png');
+      
+      // Отправляем в бота
+      tg.sendData(dataUrl);
+      
+      // Закрываем Web App
+      tg.close();
+    });
+  </script>
+</body>
+</html>
